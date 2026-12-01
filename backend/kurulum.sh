@@ -85,7 +85,7 @@ echo '*/10 * * * * root /usr/local/bin/rasto-guncelle >> /var/log/rasto-guncelle
 # 8) Özet
 # shellcheck disable=SC1091
 . ./.env
-for i in $(seq 1 60); do
+for _ in $(seq 1 60); do
   if curl -fsS --max-time 5 "https://$RASTO_DOMAIN/healthcheck" >/dev/null 2>&1; then
     echo "Nakama HTTPS üzerinden erişilebilir."
     break
