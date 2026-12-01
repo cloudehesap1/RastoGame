@@ -1,0 +1,12 @@
+# LiveKit sunucu ayarı. API anahtarı/secret LIVEKIT_KEYS ortam değişkeninden gelir (docker-compose).
+port: 7880
+rtc:
+  tcp_port: 7881
+  port_range_start: 50000
+  port_range_end: 50100
+  use_external_ip: true
+room:
+  empty_timeout: 60
+  max_participants: 2   # Aşama 4: oyun odası 1v1. Ses odaları (ileride) için ayrı ayar yapılacak.
+logging:
+  level: info

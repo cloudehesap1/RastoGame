@@ -1,0 +1,77 @@
+# Rasto sunucusu: PostgreSQL + Nakama + LiveKit
+# Kullanım:  cp .env.example .env  →  değerleri doldur  →  docker compose up -d
+name: rasto
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: nakama
+      POSTGRES_USER: nakama
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD .env içinde tanımlanmalı}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nakama -d nakama"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  nakama:
+    image: heroiclabs/nakama:3.41.0
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint:
+      - "/bin/sh"
+      - "-ec"
+      - >
+        /nakama/nakama migrate up --database.address "nakama:$${POSTGRES_PASSWORD}@postgres:5432/nakama" &&
+        exec /nakama/nakama --config /nakama/data/local.yml
+        --database.address "nakama:$${POSTGRES_PASSWORD}@postgres:5432/nakama"
+        --socket.server_key "$${NAKAMA_SERVER_KEY}"
+        --runtime.http_key "$${NAKAMA_HTTP_KEY}"
+        --session.encryption_key "$${NAKAMA_SESSION_KEY}"
+        --session.refresh_encryption_key "$${NAKAMA_REFRESH_KEY}"
+        --console.username "$${NAKAMA_CONSOLE_USER}"
+        --console.password "$${NAKAMA_CONSOLE_PASSWORD}"
+        --console.signing_key "$${NAKAMA_CONSOLE_SIGNING_KEY}"
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      NAKAMA_SERVER_KEY: ${NAKAMA_SERVER_KEY:?}
+      NAKAMA_HTTP_KEY: ${NAKAMA_HTTP_KEY:?}
+      NAKAMA_SESSION_KEY: ${NAKAMA_SESSION_KEY:?}
+      NAKAMA_REFRESH_KEY: ${NAKAMA_REFRESH_KEY:?}
+      NAKAMA_CONSOLE_USER: ${NAKAMA_CONSOLE_USER:?}
+      NAKAMA_CONSOLE_PASSWORD: ${NAKAMA_CONSOLE_PASSWORD:?}
+      NAKAMA_CONSOLE_SIGNING_KEY: ${NAKAMA_CONSOLE_SIGNING_KEY:?}
+    volumes:
+      - ./nakama/local.yml:/nakama/data/local.yml:ro
+      - ./nakama/modules:/nakama/data/modules:ro
+    ports:
+      - "7350:7350"            # istemci API (HTTP + WebSocket) — üretimde önüne TLS'li ters vekil koyun
+      - "127.0.0.1:7351:7351"  # yönetim konsolu: sadece sunucunun kendisinden / SSH tüneliyle
+    healthcheck:
+      test: ["CMD", "/nakama/nakama", "healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Sesli sohbet (Aşama 4'te istemci tarafı eklenecek). Token'ları Nakama üretecek; anahtarlar APK'ya girmez.
+  livekit:
+    image: livekit/livekit-server:v1.13.3
+    restart: unless-stopped
+    command: ["--config", "/etc/livekit.yaml"]
+    environment:
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY:?}: ${LIVEKIT_API_SECRET:?}"
+    volumes:
+      - ./livekit/livekit.yaml:/etc/livekit.yaml:ro
+    ports:
+      - "7880:7880"            # sinyal (WebSocket) — üretimde TLS arkasında
+      - "7881:7881"            # WebRTC TCP yedek
+      - "50000-50100:50000-50100/udp"
+
+volumes:
+  pgdata:

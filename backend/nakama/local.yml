@@ -1,0 +1,13 @@
+# Nakama yapılandırması (gizli değerler burada DEĞİL; docker-compose .env'den bayrak olarak verir)
+name: rasto-node1
+logger:
+  level: "INFO"
+session:
+  token_expiry_sec: 7200            # 2 saat
+  refresh_token_expiry_sec: 2592000 # 30 gün
+socket:
+  max_request_size_bytes: 262144    # profil fotoğrafı RPC'si (~80 KB) için yeterli
+runtime:
+  path: "/nakama/data/modules"
+console:
+  port: 7351
