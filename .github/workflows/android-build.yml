@@ -10,6 +10,9 @@ concurrency:
   group: android-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: write   # APK'yı GitHub Release'e (doğrudan .apk indirme bağlantısı) yüklemek için
+
 jobs:
   backend-check:
     name: Sunucu dosyaları kontrolü
@@ -69,6 +72,22 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
+
+      # Telefondan zip'siz indirme: main dalındaki her başarılı derleme APK'yı
+      # "son-surum" adlı Release'e Rasto.apk olarak yükler (sabit bağlantı).
+      - name: APK'yı doğrudan indirme bağlantısına yükle
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk Rasto.apk
+          NOTES="Son derleme: ${GITHUB_SHA::7} ($(date -u '+%Y-%m-%d %H:%M UTC')). Telefona indirip kurun."
+          if gh release view son-surum >/dev/null 2>&1; then
+            gh release upload son-surum Rasto.apk --clobber
+            gh release edit son-surum --notes "$NOTES"
+          else
+            gh release create son-surum Rasto.apk --title "Rasto – son sürüm" --notes "$NOTES" --prerelease
+          fi
 
       # Release yalnızca imzalama anahtarı GitHub Secrets'ta tanımlıysa derlenir.
       - name: Release imzalama anahtarını hazırla
