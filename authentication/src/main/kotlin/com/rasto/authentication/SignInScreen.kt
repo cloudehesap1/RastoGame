@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -59,6 +61,7 @@ import kotlin.math.sin
 @Composable
 fun SignInScreen(
     authRepository: AuthRepository,
+    onlineAvailable: Boolean,
     onOpenTerms: () -> Unit,
     onOpenPrivacy: () -> Unit,
 ) {
@@ -122,32 +125,55 @@ fun SignInScreen(
                     modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
                 )
             }
-            RastoButton(
-                text = "Google ile devam et",
-                icon = Icons.AutoMirrored.Filled.Login,
-                loading = loading,
-                modifier = Modifier.fillMaxWidth(),
-                onClick = {
-                    error = null
-                    loading = true
-                    scope.launch {
-                        authRepository.signInWithGoogle(context).onFailure { e ->
-                            error = when (e) {
-                                is GoogleSignInError.Cancelled -> null
-                                is GoogleSignInError -> e.message
-                                is NakamaException -> when (e.kind) {
-                                    NakamaException.Kind.NETWORK -> "Sunucuya ulaşılamadı. İnternet bağlantını kontrol et."
-                                    NakamaException.Kind.UNAUTHORIZED -> "Google hesabı doğrulanamadı."
-                                    NakamaException.Kind.FORBIDDEN -> "Bu hesap askıya alınmış."
-                                    else -> e.message
+            if (onlineAvailable) {
+                RastoButton(
+                    text = "Google ile devam et",
+                    icon = Icons.AutoMirrored.Filled.Login,
+                    loading = loading,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        error = null
+                        loading = true
+                        scope.launch {
+                            authRepository.signInWithGoogle(context).onFailure { e ->
+                                error = when (e) {
+                                    is GoogleSignInError.Cancelled -> null
+                                    is GoogleSignInError -> e.message
+                                    is NakamaException -> when (e.kind) {
+                                        NakamaException.Kind.NETWORK -> "Sunucuya ulaşılamadı. İnternet bağlantını kontrol et."
+                                        NakamaException.Kind.UNAUTHORIZED -> "Google hesabı doğrulanamadı."
+                                        NakamaException.Kind.FORBIDDEN -> "Bu hesap askıya alınmış."
+                                        else -> e.message
+                                    }
+                                    else -> "Beklenmeyen bir hata oluştu."
                                 }
-                                else -> "Beklenmeyen bir hata oluştu."
                             }
+                            loading = false
                         }
-                        loading = false
-                    }
-                },
-            )
+                    },
+                )
+                Spacer(Modifier.height(10.dp))
+            }
+            OutlinedButton(
+                onClick = { scope.launch { authRepository.enterOffline() } },
+                enabled = !loading,
+                modifier = Modifier.fillMaxWidth().height(54.dp),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, RastoColors.Outline),
+            ) {
+                Icon(Icons.Filled.SportsEsports, null, tint = RastoColors.Accent)
+                Text("  Çevrimdışı oyna", color = RastoColors.TextPrimary, style = MaterialTheme.typography.labelLarge)
+            }
+            if (!onlineAvailable) {
+                Text(
+                    "Online giriş ve gerçek oyuncularla eşleşme, sunucu bağlandığında açılacak. " +
+                        "Şimdilik bilgisayara karşı ve aynı telefonda iki kişi oynayabilirsin.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = RastoColors.TextSecondary,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                )
+            }
             Spacer(Modifier.height(14.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Devam ederek ", style = MaterialTheme.typography.labelSmall, color = RastoColors.TextSecondary)

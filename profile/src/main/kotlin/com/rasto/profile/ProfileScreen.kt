@@ -103,7 +103,16 @@ fun MyProfileScreen(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).statusBarsPadding().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        ProfileHeader(profile, onlineOverride = true)
+        ProfileHeader(profile, onlineOverride = if (repo.offline) null else true)
+        if (repo.offline) {
+            RastoCard(Modifier.fillMaxWidth()) {
+                Text(
+                    "Çevrimdışı profil: bilgilerin sadece bu telefonda saklanır. İstatistikler bilgisayara karşı " +
+                        "oynadığın oyunlardan gelir. Sunucu bağlanınca Google ile online hesap açılacak.",
+                    style = MaterialTheme.typography.bodyMedium, color = RastoColors.TextSecondary,
+                )
+            }
+        }
         StatsCard(profile)
         BadgesCard(profile)
         RastoCard(contentPadding = PaddingValues(vertical = 4.dp)) {
@@ -116,9 +125,9 @@ fun MyProfileScreen(
                 HorizontalDivider(color = RastoColors.Outline)
                 ActionRow(Icons.Filled.Info, "Gizlilik Politikası", onClick = onOpenPrivacyPolicy)
                 HorizontalDivider(color = RastoColors.Outline)
-                ActionRow(Icons.AutoMirrored.Filled.Logout, "Çıkış yap", onClick = onSignOut)
+                ActionRow(Icons.AutoMirrored.Filled.Logout, if (repo.offline) "Çevrimdışı moddan çık" else "Çıkış yap", onClick = onSignOut)
                 HorizontalDivider(color = RastoColors.Outline)
-                ActionRow(Icons.Filled.DeleteForever, "Hesabı sil", tint = RastoColors.Error) { confirmDelete = true }
+                ActionRow(Icons.Filled.DeleteForever, if (repo.offline) "Çevrimdışı verileri sil" else "Hesabı sil", tint = RastoColors.Error) { confirmDelete = true }
             }
         }
         Spacer(Modifier.height(8.dp))

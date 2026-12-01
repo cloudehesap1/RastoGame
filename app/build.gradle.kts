@@ -98,6 +98,7 @@ dependencies {
     implementation(project(":networking"))
     implementation(project(":authentication"))
     implementation(project(":profile"))
+    implementation(project(":games"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)

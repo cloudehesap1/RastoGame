@@ -5,9 +5,12 @@ import android.content.Context
 import com.rasto.authentication.AuthRepository
 import com.rasto.authentication.DataStoreSessionStore
 import com.rasto.authentication.GoogleSignInClient
+import com.rasto.authentication.ModeStore
 import com.rasto.networking.NakamaClient
 import com.rasto.networking.NakamaConfig
 import com.rasto.networking.SessionManager
+import com.rasto.profile.LocalProfileBackend
+import com.rasto.profile.NakamaProfileBackend
 import com.rasto.profile.ProfileRepository
 
 /** Basit, elle kurulmuş bağımlılık kabı (ek DI kütüphanesi gerektirmez). */
@@ -28,8 +31,14 @@ class AppContainer(context: Context) {
         sessionManager = sessionManager,
         store = sessionStore,
         google = GoogleSignInClient(BuildConfig.GOOGLE_WEB_CLIENT_ID),
+        modeStore = ModeStore(context),
     )
-    val profileRepository = ProfileRepository(nakamaClient, sessionManager)
+
+    /** Sunucudaki gerçek profil. */
+    val onlineProfiles = ProfileRepository(NakamaProfileBackend(nakamaClient, sessionManager))
+
+    /** Sunucusuz kipte cihazdaki profil. */
+    val offlineProfiles = ProfileRepository(LocalProfileBackend(context), offline = true)
 }
 
 class RastoApplication : Application() {

@@ -23,6 +23,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,11 +37,14 @@ import com.rasto.core.designsystem.RastoColors
 import com.rasto.core.model.GameCatalog
 import com.rasto.core.model.GameInfo
 import com.rasto.core.model.GameKind
+import com.rasto.engine.Difficulty
+import com.rasto.games.ModePicker
+import com.rasto.games.PlayMode
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GamesScreen() {
+fun GamesScreen(onlineAvailable: Boolean, onPlay: (String, PlayMode, Difficulty) -> Unit) {
     var selected by remember { mutableStateOf<GameInfo?>(null) }
+    val (ready, upcoming) = GameCatalog.all.partition { it.playable }
     LazyVerticalGrid(
         columns = GridCells.Adaptive(minSize = 150.dp),
         modifier = Modifier.fillMaxSize().statusBarsPadding(),
@@ -52,32 +56,44 @@ fun GamesScreen() {
             Column {
                 Text("Oyunlar", style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    "Oyunlar sunucu doğrulamalı çok oyunculu olarak tek tek açılacak. İlk oyun: Disc Pool.",
+                    "${ready.size} oyun oynanabilir. Online eşleşme sunucu bağlanınca açılacak.",
                     style = MaterialTheme.typography.bodyMedium, color = RastoColors.TextSecondary,
                 )
             }
         }
-        items(GameCatalog.all, key = { it.id }) { game -> GameCard(game) { selected = game } }
+        items(ready, key = { it.id }) { game -> GameCard(game) { selected = game } }
+        item(span = { GridItemSpan(maxLineSpan) }) {
+            Text("Yakında", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 8.dp))
+        }
+        items(upcoming, key = { it.id }) { game -> GameCard(game) { selected = game } }
     }
+    selected?.let { game -> GameSheet(game, onlineAvailable, onDismiss = { selected = null }) { m, d -> selected = null; onPlay(game.id, m, d) } }
+}
 
-    selected?.let { game ->
-        ModalBottomSheet(onDismissRequest = { selected = null }, containerColor = RastoColors.Surface) {
-            Column(Modifier.padding(horizontal = 20.dp).navigationBarsPadding().padding(bottom = 16.dp)) {
-                GameArt(game.id, Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(20.dp)))
-                Spacer(Modifier.height(16.dp))
-                Text(game.name, style = MaterialTheme.typography.headlineSmall)
-                Text(game.tagline, color = RastoColors.TextSecondary)
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    "1v1 · " + if (game.kind == GameKind.TURN_BASED) "Sıra tabanlı" else "Gerçek zamanlı fizik",
-                    style = MaterialTheme.typography.labelLarge, color = RastoColors.Accent,
-                )
-                Spacer(Modifier.height(20.dp))
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun GameSheet(game: GameInfo, onlineAvailable: Boolean, onDismiss: () -> Unit, onStart: (PlayMode, Difficulty) -> Unit) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = RastoColors.Surface,
+    ) {
+        Column(Modifier.padding(horizontal = 20.dp).navigationBarsPadding().padding(bottom = 16.dp)) {
+            GameArt(game.id, Modifier.fillMaxWidth().height(150.dp).clip(RoundedCornerShape(20.dp)))
+            Spacer(Modifier.height(14.dp))
+            Text(game.name, style = MaterialTheme.typography.headlineSmall)
+            Text(game.tagline, color = RastoColors.TextSecondary)
+            Text(
+                "1v1 · " + if (game.kind == GameKind.TURN_BASED) "Sıra tabanlı" else "Gerçek zamanlı fizik",
+                style = MaterialTheme.typography.labelLarge, color = RastoColors.Accent,
+                modifier = Modifier.padding(top = 4.dp, bottom = 16.dp),
+            )
+            if (game.offlinePlayable) {
+                ModePicker(onlineAvailable = onlineAvailable, onlineStage = "Aşama ${minOf(game.plannedStage, 3)}", onStart = onStart)
+            } else {
                 RastoButton(
-                    text = if (game.playable) "Oyna" else "Henüz oynanamıyor · Aşama ${game.plannedStage}",
-                    enabled = game.playable,
-                    onClick = {},
-                    modifier = Modifier.fillMaxWidth(),
+                    text = "Henüz oynanamıyor · yapım aşamasında",
+                    enabled = false, onClick = {}, modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
@@ -94,13 +110,14 @@ fun GameCard(game: GameInfo, modifier: Modifier = Modifier, onClick: () -> Unit)
             Text(game.name, style = MaterialTheme.typography.titleMedium, maxLines = 1)
             Spacer(Modifier.height(4.dp))
             Row {
+                val (label, color) = if (game.playable) "Oyna" to RastoColors.Success else "Yakında" to RastoColors.Warning
                 Text(
-                    if (game.playable) "Oyna" else "Yakında",
+                    label,
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (game.playable) RastoColors.Success else RastoColors.Warning,
+                    color = color,
                     modifier = Modifier
                         .clip(RoundedCornerShape(50))
-                        .background((if (game.playable) RastoColors.Success else RastoColors.Warning).copy(alpha = 0.14f))
+                        .background(color.copy(alpha = 0.14f))
                         .padding(horizontal = 8.dp, vertical = 3.dp),
                 )
             }

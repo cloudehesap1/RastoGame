@@ -27,6 +27,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.rasto.app.legal.LegalDoc
 import com.rasto.app.legal.LegalScreen
@@ -36,6 +37,7 @@ import com.rasto.authentication.SignInScreen
 import com.rasto.core.designsystem.RastoColors
 import com.rasto.networking.NakamaException
 import com.rasto.profile.OnboardingScreen
+import com.rasto.profile.ProfileRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -46,11 +48,10 @@ private sealed interface Gate {
     data object Ready : Gate
 }
 
-/** Uygulamanın kök durum makinesi: yapılandırma → giriş → profil oluşturma → ana ekran. */
+/** Uygulamanın kök durum makinesi: giriş (online/çevrimdışı) → profil oluşturma → ana ekran. */
 @Composable
 fun RastoRoot(container: AppContainer) {
     val auth = container.authRepository
-    val profiles = container.profileRepository
     val state by auth.state.collectAsState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -59,13 +60,6 @@ fun RastoRoot(container: AppContainer) {
     LaunchedEffect(Unit) {
         launch { auth.wakeUpServer() }
         auth.restore()
-    }
-
-    val signOut: () -> Unit = {
-        scope.launch {
-            auth.signOut(context)
-            profiles.clear()
-        }
     }
 
     Box(Modifier.fillMaxSize()) {
@@ -77,63 +71,85 @@ fun RastoRoot(container: AppContainer) {
         ) { s ->
             when (s) {
                 AuthState.Loading -> Splash()
-                is AuthState.NotConfigured -> ServerSetupScreen(s.missing)
-                AuthState.SignedOut -> SignInScreen(
+                is AuthState.SignedOut -> SignInScreen(
                     authRepository = auth,
+                    onlineAvailable = s.onlineAvailable,
                     onOpenTerms = { legal = LegalDoc.TERMS },
                     onOpenPrivacy = { legal = LegalDoc.PRIVACY },
                 )
-                is AuthState.SignedIn -> {
-                    var gate by remember(s.userId) { mutableStateOf<Gate>(Gate.Loading) }
-                    var attempt by remember { mutableIntStateOf(0) }
-                    LaunchedEffect(s.userId, attempt) {
-                        gate = Gate.Loading
-                        gate = try {
-                            if (profiles.loadMe().profileCompleted) Gate.Ready else Gate.NeedsProfile
-                        } catch (e: NakamaException) {
-                            if (e.kind == NakamaException.Kind.UNAUTHORIZED) {
-                                signOut(); Gate.Loading
-                            } else {
-                                Gate.Failed(
-                                    if (e.kind == NakamaException.Kind.NETWORK) "Sunucuya ulaşılamadı." else e.message,
-                                )
-                            }
-                        } catch (e: Exception) {
-                            Gate.Failed(e.message ?: "Beklenmeyen hata")
-                        }
-                    }
-                    when (val g = gate) {
-                        Gate.Loading -> Splash()
-                        is Gate.Failed -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(g.message, color = RastoColors.TextSecondary)
-                                TextButton(onClick = { attempt++ }) {
-                                    Icon(Icons.Filled.Refresh, null); Text(" Tekrar dene")
-                                }
-                                TextButton(onClick = signOut) { Text("Çıkış yap", color = RastoColors.TextSecondary) }
-                            }
-                        }
-                        Gate.NeedsProfile -> OnboardingScreen(
-                            repo = profiles,
-                            onFinished = { gate = Gate.Ready },
-                            onSignOut = signOut,
-                            onOpenTerms = { legal = LegalDoc.TERMS },
-                            onOpenPrivacy = { legal = LegalDoc.PRIVACY },
-                        )
-                        Gate.Ready -> MainScaffold(
-                            container = container,
-                            onSignOut = signOut,
-                            onAccountDeleted = {
-                                scope.launch { auth.onAccountDeleted(context); profiles.clear() }
-                            },
-                            onOpenLegal = { legal = it },
-                        )
-                    }
-                }
+                is AuthState.SignedIn -> ProfileGate(
+                    key = s.userId,
+                    repo = container.onlineProfiles,
+                    onlineAvailable = true,
+                    onSignOut = { scope.launch { auth.signOut(context); container.onlineProfiles.clear() } },
+                    onAccountDeleted = { scope.launch { auth.onAccountDeleted(context); container.onlineProfiles.clear() } },
+                    onOpenLegal = { legal = it },
+                )
+                AuthState.Offline -> ProfileGate(
+                    key = "cevrimdisi",
+                    repo = container.offlineProfiles,
+                    onlineAvailable = auth.onlineAvailable,
+                    onSignOut = { scope.launch { auth.leaveOffline(); container.offlineProfiles.clear() } },
+                    onAccountDeleted = { scope.launch { auth.leaveOffline(); container.offlineProfiles.clear() } },
+                    onOpenLegal = { legal = it },
+                )
             }
         }
         // Hukuki metinler alttaki ekranın durumunu kaybetmeden üstte açılır.
         legal?.let { doc -> LegalScreen(doc, onBack = { legal = null }) }
+    }
+}
+
+@Composable
+private fun ProfileGate(
+    key: String,
+    repo: ProfileRepository,
+    onlineAvailable: Boolean,
+    onSignOut: () -> Unit,
+    onAccountDeleted: () -> Unit,
+    onOpenLegal: (LegalDoc) -> Unit,
+) {
+    var gate by remember(key) { mutableStateOf<Gate>(Gate.Loading) }
+    var attempt by remember { mutableIntStateOf(0) }
+    LaunchedEffect(key, attempt) {
+        gate = Gate.Loading
+        gate = try {
+            if (repo.loadMe().profileCompleted) Gate.Ready else Gate.NeedsProfile
+        } catch (e: NakamaException) {
+            if (e.kind == NakamaException.Kind.UNAUTHORIZED) {
+                onSignOut(); Gate.Loading
+            } else {
+                Gate.Failed(if (e.kind == NakamaException.Kind.NETWORK) "Sunucuya ulaşılamadı." else e.message)
+            }
+        } catch (e: Exception) {
+            Gate.Failed(e.message ?: "Beklenmeyen hata")
+        }
+    }
+    when (val g = gate) {
+        Gate.Loading -> Splash()
+        is Gate.Failed -> Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(g.message, color = RastoColors.TextSecondary, textAlign = TextAlign.Center)
+                TextButton(onClick = { attempt++ }) {
+                    Icon(Icons.Filled.Refresh, null); Text(" Tekrar dene")
+                }
+                TextButton(onClick = onSignOut) { Text("Çıkış yap", color = RastoColors.TextSecondary) }
+            }
+        }
+        Gate.NeedsProfile -> OnboardingScreen(
+            repo = repo,
+            onFinished = { gate = Gate.Ready },
+            onSignOut = onSignOut,
+            onOpenTerms = { onOpenLegal(LegalDoc.TERMS) },
+            onOpenPrivacy = { onOpenLegal(LegalDoc.PRIVACY) },
+        )
+        Gate.Ready -> MainScaffold(
+            profiles = repo,
+            onlineAvailable = onlineAvailable,
+            onSignOut = onSignOut,
+            onAccountDeleted = onAccountDeleted,
+            onOpenLegal = onOpenLegal,
+        )
     }
 }
 

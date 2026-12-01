@@ -13,10 +13,11 @@ import kotlinx.coroutines.flow.asStateFlow
 
 sealed interface AuthState {
     data object Loading : AuthState
-    /** APK'ya sunucu adresi veya Google Client ID eklenmemiş. */
-    data class NotConfigured(val missing: List<String>) : AuthState
-    data object SignedOut : AuthState
+    /** Giriş ekranı. [onlineAvailable] false ise sunucu ayarlanmamış, sadece çevrimdışı oynanabilir. */
+    data class SignedOut(val onlineAvailable: Boolean = true) : AuthState
     data class SignedIn(val userId: String) : AuthState
+    /** Sunucusuz kip: cihazdaki profil, bilgisayara karşı / aynı telefonda oyunlar. */
+    data object Offline : AuthState
 }
 
 class AuthRepository(
@@ -25,7 +26,10 @@ class AuthRepository(
     private val sessionManager: SessionManager,
     private val store: SessionStore,
     private val google: GoogleSignInClient,
+    private val modeStore: ModeStore,
 ) {
+    val onlineAvailable: Boolean get() = config.isConfigured && google.isConfigured
+
     private val _state = MutableStateFlow<AuthState>(AuthState.Loading)
     val state: StateFlow<AuthState> = _state.asStateFlow()
 
@@ -35,12 +39,12 @@ class AuthRepository(
     }
 
     suspend fun restore() {
-        val missing = buildList {
-            if (!config.isConfigured) add("Nakama sunucu adresi / anahtarı")
-            if (!google.isConfigured) add("Google Web Client ID")
+        if (modeStore.isOffline()) {
+            _state.value = AuthState.Offline
+            return
         }
-        if (missing.isNotEmpty()) {
-            _state.value = AuthState.NotConfigured(missing)
+        if (!onlineAvailable) {
+            _state.value = AuthState.SignedOut(onlineAvailable = false)
             return
         }
         val session = try {
@@ -49,7 +53,17 @@ class AuthRepository(
             // Ağ hatasında mevcut oturumu silmeyiz; çevrimdışı açılışta kullanıcı tekrar giriş yapmak zorunda kalmasın.
             if (e.kind == NakamaException.Kind.NETWORK) store.load() else null
         }
-        _state.value = if (session != null) AuthState.SignedIn(session.userId) else AuthState.SignedOut
+        _state.value = if (session != null) AuthState.SignedIn(session.userId) else AuthState.SignedOut()
+    }
+
+    suspend fun enterOffline() {
+        modeStore.setOffline(true)
+        _state.value = AuthState.Offline
+    }
+
+    suspend fun leaveOffline() {
+        modeStore.setOffline(false)
+        _state.value = AuthState.SignedOut(onlineAvailable)
     }
 
     /** Google ID token alır, Nakama'da sunucu tarafı doğrulama ile oturum açar. */
@@ -65,13 +79,13 @@ class AuthRepository(
         if (session != null) runCatching { client.logout(session) }
         store.clear()
         google.clearState(context)
-        _state.value = AuthState.SignedOut
+        _state.value = AuthState.SignedOut(onlineAvailable)
     }
 
     /** Hesap sunucuda silindikten sonra yerel durumu temizler. */
     suspend fun onAccountDeleted(context: Context) {
         store.clear()
         google.clearState(context)
-        _state.value = AuthState.SignedOut
+        _state.value = AuthState.SignedOut(onlineAvailable)
     }
 }

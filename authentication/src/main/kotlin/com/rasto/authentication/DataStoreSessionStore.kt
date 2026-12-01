@@ -1,6 +1,7 @@
 package com.rasto.authentication
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -34,5 +35,19 @@ class DataStoreSessionStore(context: Context) : SessionStore {
 
     override suspend fun clear() {
         store.edit { it.clear() }
+    }
+}
+
+private val Context.modeDataStore by preferencesDataStore(name = "rasto_mode")
+
+/** Kullanıcı çevrimdışı kipi seçtiyse uygulama yeniden açılınca da o kipte başlar. */
+class ModeStore(context: Context) {
+    private val store = context.applicationContext.modeDataStore
+    private val offlineKey = booleanPreferencesKey("offline")
+
+    suspend fun isOffline(): Boolean = store.data.first()[offlineKey] == true
+
+    suspend fun setOffline(value: Boolean) {
+        store.edit { it[offlineKey] = value }
     }
 }

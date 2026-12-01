@@ -18,7 +18,9 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -30,7 +32,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.rasto.app.AppContainer
 import com.rasto.app.games.GamesScreen
 import com.rasto.app.legal.LegalDoc
 import com.rasto.core.designsystem.RastoColors
@@ -39,6 +40,16 @@ import com.rasto.profile.EditProfileScreen
 import com.rasto.profile.MyProfileScreen
 import com.rasto.profile.PlayerProfileScreen
 import com.rasto.profile.PrivacyScreen
+import com.rasto.profile.ProfileRepository
+import com.rasto.core.model.GameCatalog
+import com.rasto.engine.Difficulty
+import com.rasto.engine.Outcome
+import com.rasto.engine.Side
+import com.rasto.games.GamePlayScreen
+import com.rasto.games.GameSetup
+import com.rasto.games.PlayMode
+import com.rasto.games.PlayerSlot
+import kotlinx.coroutines.launch
 
 private enum class Tab(val route: String, val label: String, val icon: ImageVector) {
     HOME("home", "Ana Sayfa", Icons.Filled.Home),
@@ -50,12 +61,16 @@ private enum class Tab(val route: String, val label: String, val icon: ImageVect
 
 @Composable
 fun MainScaffold(
-    container: AppContainer,
+    profiles: ProfileRepository,
+    onlineAvailable: Boolean,
     onSignOut: () -> Unit,
     onAccountDeleted: () -> Unit,
     onOpenLegal: (LegalDoc) -> Unit,
 ) {
     val nav = rememberNavController()
+    val scope = rememberCoroutineScope()
+    val me by profiles.me.collectAsState()
+    val play: (String, PlayMode, Difficulty) -> Unit = { id, mode, diff -> nav.navigate("play/$id/${mode.name}/${diff.name}") }
     val entry by nav.currentBackStackEntryAsState()
     val current = entry?.destination
     val showBar = Tab.entries.any { tab -> current?.hierarchy?.any { it.route == tab.route } == true }
@@ -100,12 +115,44 @@ fun MainScaffold(
             ) {
                 composable(Tab.HOME.route) {
                     HomeScreen(
-                        repo = container.profileRepository,
+                        repo = profiles,
+                        onlineAvailable = onlineAvailable,
                         onOpenGames = { goTab(Tab.GAMES) },
                         onOpenProfile = { goTab(Tab.PROFILE) },
+                        onPlay = play,
                     )
                 }
-                composable(Tab.GAMES.route) { GamesScreen() }
+                composable(Tab.GAMES.route) { GamesScreen(onlineAvailable = onlineAvailable, onPlay = play) }
+                composable(
+                    "play/{game}/{mode}/{diff}",
+                    arguments = listOf(
+                        navArgument("game") { type = NavType.StringType },
+                        navArgument("mode") { type = NavType.StringType },
+                        navArgument("diff") { type = NavType.StringType },
+                    ),
+                ) { e ->
+                    val gameId = e.arguments?.getString("game").orEmpty()
+                    val setup = GameSetup(
+                        gameId = gameId,
+                        mode = PlayMode.valueOf(e.arguments?.getString("mode") ?: "CPU"),
+                        difficulty = Difficulty.valueOf(e.arguments?.getString("diff") ?: "MEDIUM"),
+                        me = PlayerSlot(me?.username.orEmpty(), me?.avatarModel, color = RastoColors.Accent),
+                    )
+                    GamePlayScreen(
+                        setup = setup,
+                        onFinished = { r ->
+                            if (r.mode == PlayMode.CPU) {
+                                val result = when (val o = r.outcome) {
+                                    is Outcome.Win -> if (o.side == Side.P1) "win" else "loss"
+                                    else -> "draw"
+                                }
+                                val name = GameCatalog.byId(r.gameId)?.name ?: r.gameId
+                                scope.launch { runCatching { profiles.recordOfflineResult(name, result) } }
+                            }
+                        },
+                        onExit = { nav.popBackStack() },
+                    )
+                }
                 composable(Tab.FRIENDS.route) {
                     CenteredNotice {
                         UpcomingNotice(
@@ -129,7 +176,7 @@ fun MainScaffold(
                 }
                 composable(Tab.PROFILE.route) {
                     MyProfileScreen(
-                        repo = container.profileRepository,
+                        repo = profiles,
                         onEdit = { nav.navigate("profile/edit") },
                         onPrivacy = { nav.navigate("profile/privacy") },
                         onSignOut = onSignOut,
@@ -138,14 +185,14 @@ fun MainScaffold(
                         onOpenPrivacyPolicy = { onOpenLegal(LegalDoc.PRIVACY) },
                     )
                 }
-                composable("profile/edit") { EditProfileScreen(container.profileRepository, onBack = { nav.popBackStack() }) }
-                composable("profile/privacy") { PrivacyScreen(container.profileRepository, onBack = { nav.popBackStack() }) }
+                composable("profile/edit") { EditProfileScreen(profiles, onBack = { nav.popBackStack() }) }
+                composable("profile/privacy") { PrivacyScreen(profiles, onBack = { nav.popBackStack() }) }
                 composable(
                     "player/{id}",
                     arguments = listOf(navArgument("id") { type = NavType.StringType }),
                 ) { e ->
                     PlayerProfileScreen(
-                        container.profileRepository,
+                        profiles,
                         userId = e.arguments?.getString("id").orEmpty(),
                         onBack = { nav.popBackStack() },
                     )

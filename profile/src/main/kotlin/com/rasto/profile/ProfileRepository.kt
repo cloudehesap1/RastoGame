@@ -52,7 +52,7 @@ internal data class ProfileDto(
 )
 
 @Serializable
-private data class CompleteProfileRequest(
+internal data class CompleteProfileRequest(
     val username: String,
     val gender: String,
     @SerialName("birth_date") val birthDate: String,
@@ -61,13 +61,13 @@ private data class CompleteProfileRequest(
 )
 
 @Serializable
-private data class UpdateProfileRequest(val username: String? = null, val country: String? = null)
+internal data class UpdateProfileRequest(val username: String? = null, val country: String? = null)
 
 @Serializable
-private data class AvatarRequest(val data: String? = null, val remove: Boolean = false)
+internal data class AvatarRequest(val data: String? = null, val remove: Boolean = false)
 
 @Serializable
-private data class UserIdRequest(@SerialName("user_id") val userId: String? = null)
+internal data class UserIdRequest(@SerialName("user_id") val userId: String? = null)
 
 internal val profileJson = Json {
     ignoreUnknownKeys = true
@@ -109,13 +109,26 @@ internal fun PrivacySettings.toDto() = PrivacyDto(
     allowMessagesFrom = allowMessagesFrom.wire,
 )
 
+/** Profil RPC'lerini çalıştıran taraf: gerçek sunucu (Nakama) veya cihazdaki çevrimdışı profil. */
+fun interface ProfileBackend {
+    suspend fun rpc(id: String, payload: String): String
+}
+
+class NakamaProfileBackend(
+    private val client: NakamaClient,
+    private val sessions: SessionManager,
+) : ProfileBackend {
+    override suspend fun rpc(id: String, payload: String): String = sessions.withSession { client.rpc(it, id, payload) }
+}
+
 /**
- * Profil işlemleri. Tüm doğrulamalar (kullanıcı adı, yaş, fotoğraf boyutu)
+ * Profil işlemleri. Online'da tüm doğrulamalar (kullanıcı adı, yaş, fotoğraf boyutu)
  * sunucudaki Nakama modülünde tekrar yapılır; istemci kontrolleri sadece kolaylık içindir.
  */
 class ProfileRepository(
-    private val client: NakamaClient,
-    private val sessions: SessionManager,
+    private val backend: ProfileBackend,
+    /** true: cihazdaki çevrimdışı profil (sunucu yok). */
+    val offline: Boolean = false,
 ) {
     companion object {
         const val TERMS_VERSION = "2026-12-01"
@@ -125,7 +138,7 @@ class ProfileRepository(
     val me: StateFlow<PlayerProfile?> = _me.asStateFlow()
 
     private suspend fun call(id: String, body: String = "{}"): PlayerProfile {
-        val payload = sessions.withSession { client.rpc(it, id, body) }
+        val payload = backend.rpc(id, body)
         return profileJson.decodeFromString(ProfileDto.serializer(), payload).toModel()
     }
 
@@ -157,8 +170,18 @@ class ProfileRepository(
     suspend fun updatePrivacy(settings: PrivacySettings): PlayerProfile =
         call("rasto_update_privacy", profileJson.encodeToString(PrivacyDto.serializer(), settings.toDto())).cacheIfSelf()
 
+    /**
+     * Çevrimdışı (bilgisayara karşı) oyun sonucunu kaydeder. Online istatistikleri yalnızca
+     * sunucu yazar (Aşama 3+), bu yüzden online profilde bu çağrı yok sayılır.
+     */
+    suspend fun recordOfflineResult(gameName: String, result: String) {
+        if (!offline) return
+        val body = profileJson.encodeToString(LocalResultRequest.serializer(), LocalResultRequest(gameName, result))
+        call("rasto_local_record_result", body).cacheIfSelf()
+    }
+
     suspend fun deleteAccount() {
-        sessions.withSession { client.rpc(it, "rasto_delete_account", "{}") }
+        backend.rpc("rasto_delete_account", "{}")
         _me.value = null
     }
 
@@ -166,3 +189,6 @@ class ProfileRepository(
         _me.value = null
     }
 }
+
+@Serializable
+internal data class LocalResultRequest(val game: String, val result: String)
