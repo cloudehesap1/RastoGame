@@ -32,7 +32,45 @@ jobs:
           docker compose -f docker-compose.yml -f docker-compose.prod.yml config --quiet
           echo "compose dosyaları geçerli"
       - name: Kurulum betikleri (shellcheck)
-        run: shellcheck backend/kurulum.sh backend/guncelle.sh
+        run: shellcheck -S warning backend/kurulum.sh backend/guncelle.sh backend/render/entrypoint.sh backend/tests/entegrasyon.sh
+
+  server-integration:
+    name: Sunucu entegrasyon testi (Nakama + PostgreSQL)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: nakama
+          POSTGRES_PASSWORD: testsifre
+          POSTGRES_DB: nakama
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U nakama" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Render imajını derle
+        run: docker build -f backend/render/Dockerfile -t rasto-sunucu .
+      - name: Sunucuyu başlat (Render ile aynı başlangıç betiği)
+        run: |
+          docker run -d --name nakama --network host \
+            -e PORT=7350 \
+            -e DATABASE_URL="postgresql://nakama:testsifre@127.0.0.1:5432/nakama?sslmode=disable" \
+            -e NAKAMA_HTTP_KEY=test -e NAKAMA_SESSION_KEY=test1 -e NAKAMA_REFRESH_KEY=test2 \
+            -e NAKAMA_CONSOLE_PASSWORD=Test12345 -e NAKAMA_CONSOLE_SIGNING_KEY=test3 \
+            rasto-sunucu --runtime.env RASTO_TEST_MODE=1
+          for i in $(seq 1 60); do
+            if curl -fs http://127.0.0.1:7350/healthcheck >/dev/null; then echo "Nakama hazır ($i)"; break; fi
+            sleep 2
+          done
+          docker logs nakama 2>&1 | grep -E "Rasto modülü|error|ERROR" | head -20 || true
+      - name: Uçtan uca testler
+        run: |
+          KEY=$(grep -E '^RASTO_NAKAMA_SERVER_KEY=' config/istemci.properties | cut -d= -f2- | tr -d '[:space:]')
+          BASE=http://127.0.0.1:7350 KEY="$KEY" bash backend/tests/entegrasyon.sh
+      - name: Sunucu günlüğü
+        if: always()
+        run: docker logs nakama 2>&1 | tail -80
 
   server-health:
     name: Canlı sunucu kontrolü

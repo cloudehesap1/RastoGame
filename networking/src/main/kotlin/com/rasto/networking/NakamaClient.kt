@@ -54,6 +54,16 @@ class NakamaClient(
         return AuthResult(NakamaSession(dto.token, dto.refreshToken), dto.created)
     }
 
+    /** Sunucuyu uyandırmak / ulaşılabilirliği kontrol etmek için kimlik gerektirmeyen istek. */
+    suspend fun healthcheck(): Boolean = withContext(Dispatchers.IO) {
+        val url = baseUrl.newBuilder().addPathSegment("healthcheck").build()
+        try {
+            http.newCall(Request.Builder().url(url).get().build()).execute().use { it.isSuccessful }
+        } catch (e: IOException) {
+            false
+        }
+    }
+
     suspend fun refresh(session: NakamaSession): NakamaSession {
         val url = baseUrl.newBuilder().addPathSegments("v2/account/session/refresh").build()
         val body = json.encodeToString(RefreshBody.serializer(), RefreshBody(session.refreshToken))
@@ -122,10 +132,15 @@ class NakamaClient(
         }
 
     companion object {
+        /**
+         * Ücretsiz sunucu (Render) 15 dk boşta kalınca uyur ve ilk istekte ~1 dk'da uyanır;
+         * zaman aşımları bu bekleyişi kapsayacak kadar uzun tutulur.
+         */
         fun defaultHttpClient(): OkHttpClient = OkHttpClient.Builder()
-            .connectTimeout(10, TimeUnit.SECONDS)
-            .readTimeout(15, TimeUnit.SECONDS)
-            .writeTimeout(15, TimeUnit.SECONDS)
+            .connectTimeout(20, TimeUnit.SECONDS)
+            .readTimeout(90, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
+            .callTimeout(120, TimeUnit.SECONDS)
             .retryOnConnectionFailure(true)
             .build()
     }

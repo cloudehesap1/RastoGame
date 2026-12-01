@@ -63,7 +63,10 @@ backend/             docker-compose.yml, Nakama modülü + ayarı, LiveKit ayar�
 
 APK'nın giriş yapabilmesi için **çalışan bir sunucu** ve **Google OAuth istemcisi** gerekir. Bunlar olmadan derlenen APK açılır ama "Sunucu bağlantısı ayarlanmamış" ekranında kalır (sahte giriş yapılmaz).
 
-### 1) Sunucu (VPS)
+### 1) Sunucu
+**Ücretsiz deneme (önerilen):** Render (Nakama) + Neon (PostgreSQL), kart gerekmez → [docs/TELEFONDAN-KURULUM.md](docs/TELEFONDAN-KURULUM.md). `render.yaml` ve `backend/render/` bu kurulum içindir. Sınırlar: 15 dk boşta kalınca uyur (~1 dk uyanma), ~10–20 eşzamanlı oyuncu, sesli sohbet sunucusu yok.
+
+**Kendi sunucun / VPS** (Oracle Always Free veya kiralık; hiç uyumaz, LiveKit dahil) → [docs/ORACLE-KURULUM.md](docs/ORACLE-KURULUM.md) ya da elle:
 Ücretsiz barındırma garantisi yoktur: Nakama + PostgreSQL + LiveKit için en az ~2 GB RAM'li bir VPS gerekir; trafik ve ses aktarımı ek maliyet doğurabilir.
 ```sh
 git clone https://github.com/cloudehesap1/RastoGame.git
@@ -84,7 +87,7 @@ docker compose logs nakama | grep "Rasto modülü yüklendi"
 ### 3) İstemci ayarları
 Gizli olmayan APK ayarları (sunucu adresi, Nakama istemci anahtarı, Google Web Client ID) `config/istemci.properties` dosyasındadır; bunlar zaten APK'nın içine girdiği için gizli değildir. Gerçek gizli anahtarlar yalnızca sunucudaki `backend/.env` dosyasındadır ve `kurulum.sh` tarafından rastgele üretilir.
 
-Telefondan adım adım kurulum: **[docs/TELEFONDAN-KURULUM.md](docs/TELEFONDAN-KURULUM.md)** (Oracle Cloud Always Free + tek satır kurulum).
+Telefondan adım adım kurulum: **[docs/TELEFONDAN-KURULUM.md](docs/TELEFONDAN-KURULUM.md)**.
 
 İsteğe bağlı olarak aynı değerler GitHub Secrets ile ezilebilir (Settings → Secrets and variables → Actions):
 

@@ -1,0 +1,33 @@
+# Render Blueprint: "Deploy to Render" bağlantısıyla Rasto sunucusunu ücretsiz kurar.
+# Kurulum sırasında yalnızca DATABASE_URL (Neon bağlantı adresi) istenir; diğer gizli anahtarlar Render tarafından rastgele üretilir.
+services:
+  - type: web
+    name: rasto-sunucu
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./backend/render/Dockerfile
+    dockerContext: .
+    healthCheckPath: /healthcheck
+    autoDeploy: true
+    buildFilter:
+      paths:
+        - backend/render/**
+        - backend/nakama/**
+        - config/istemci.properties
+        - render.yaml
+    envVars:
+      - key: PORT
+        value: "7350"
+      - key: DATABASE_URL
+        sync: false
+      - key: NAKAMA_HTTP_KEY
+        generateValue: true
+      - key: NAKAMA_SESSION_KEY
+        generateValue: true
+      - key: NAKAMA_REFRESH_KEY
+        generateValue: true
+      - key: NAKAMA_CONSOLE_PASSWORD
+        generateValue: true
+      - key: NAKAMA_CONSOLE_SIGNING_KEY
+        generateValue: true

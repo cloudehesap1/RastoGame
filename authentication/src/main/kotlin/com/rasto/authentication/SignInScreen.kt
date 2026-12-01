@@ -31,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import com.rasto.core.designsystem.RastoButton
 import com.rasto.core.designsystem.RastoColors
 import com.rasto.networking.NakamaException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.cos
 import kotlin.math.sin
@@ -94,6 +96,23 @@ fun SignInScreen(
             }
             Spacer(Modifier.weight(1f))
 
+            var slow by remember { mutableStateOf(false) }
+            LaunchedEffect(loading) {
+                slow = false
+                if (loading) {
+                    delay(4000)
+                    slow = true
+                }
+            }
+            if (loading && slow) {
+                Text(
+                    "Sunucu uyanıyor, bu ilk girişte 1 dakikayı bulabilir…",
+                    color = RastoColors.TextSecondary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
+                )
+            }
             if (error != null) {
                 Text(
                     error!!,

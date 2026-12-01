@@ -36,6 +36,7 @@ import com.rasto.authentication.SignInScreen
 import com.rasto.core.designsystem.RastoColors
 import com.rasto.networking.NakamaException
 import com.rasto.profile.OnboardingScreen
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private sealed interface Gate {
@@ -55,7 +56,10 @@ fun RastoRoot(container: AppContainer) {
     val scope = rememberCoroutineScope()
     var legal by remember { mutableStateOf<LegalDoc?>(null) }
 
-    LaunchedEffect(Unit) { auth.restore() }
+    LaunchedEffect(Unit) {
+        launch { auth.wakeUpServer() }
+        auth.restore()
+    }
 
     val signOut: () -> Unit = {
         scope.launch {
@@ -135,7 +139,21 @@ fun RastoRoot(container: AppContainer) {
 
 @Composable
 private fun Splash() {
+    var slow by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(4000)
+        slow = true
+    }
     Box(Modifier.fillMaxSize().background(RastoColors.Background), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(color = RastoColors.Primary)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            CircularProgressIndicator(color = RastoColors.Primary)
+            if (slow) {
+                Text(
+                    "Sunucu uyanıyor, 1 dakikayı bulabilir…",
+                    color = RastoColors.TextSecondary,
+                    modifier = Modifier.padding(top = 16.dp),
+                )
+            }
+        }
     }
 }

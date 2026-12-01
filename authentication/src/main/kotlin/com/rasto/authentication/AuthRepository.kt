@@ -29,6 +29,11 @@ class AuthRepository(
     private val _state = MutableStateFlow<AuthState>(AuthState.Loading)
     val state: StateFlow<AuthState> = _state.asStateFlow()
 
+    /** Uygulama açılır açılmaz sunucuyu uyandırmaya başlar (kullanıcı giriş ekranındayken). */
+    suspend fun wakeUpServer() {
+        if (config.isConfigured) runCatching { client.healthcheck() }
+    }
+
     suspend fun restore() {
         val missing = buildList {
             if (!config.isConfigured) add("Nakama sunucu adresi / anahtarı")

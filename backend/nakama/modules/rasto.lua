@@ -366,8 +366,14 @@ nk.register_req_before(function(context, payload)
   return payload
 end, "AuthenticateGoogle")
 
+-- Cihaz girişi yalnızca otomatik testlerde açılır (CI: --runtime.env RASTO_TEST_MODE=1). Üretimde kapalı.
+nk.register_req_before(function(context, payload)
+  if context.env and context.env.RASTO_TEST_MODE == "1" then return payload end
+  error({ "Bu giriş yöntemi kapalı", 7 })
+end, "AuthenticateDevice")
+
 -- Diğer kimlik doğrulama yöntemleri kapalı (sahte/bot hesap riskini azaltır).
-for _, api in ipairs({ "AuthenticateDevice", "AuthenticateCustom", "AuthenticateEmail", "AuthenticateFacebook",
+for _, api in ipairs({ "AuthenticateCustom", "AuthenticateEmail", "AuthenticateFacebook",
   "AuthenticateFacebookInstantGame", "AuthenticateApple", "AuthenticateGameCenter", "AuthenticateSteam" }) do
   nk.register_req_before(function(context, payload)
     error({ "Bu giriş yöntemi kapalı", 7 })
