@@ -11,12 +11,13 @@ Oyna, tanış, konuş. Rasto; mini oyunlar üzerinden gerçek oyuncularla eşle�
 
 | Aşama | İçerik | Durum |
 |---|---|---|
-| 1 | Proje iskeleti, arayüz, Google giriş, kayıt, profil | **Kod yazıldı — gerçek cihazda test edilmedi** |
+| 1 | Proje iskeleti, arayüz, Google giriş, kayıt, profil | Kod hazır, sunucu tarafı 36 entegrasyon testiyle doğrulandı; Google girişi sunucu kurulunca cihazda denenecek |
+| — | **Çevrimdışı mod** + oynanabilir oyunlar: XOX, Connect Four, Taş-Kağıt-Makas, Türk Daması, Satranç, Air Hockey, Disc Pool (bilgisayara karşı / aynı telefonda 2 kişi) | Hazır, 25 oyun motoru testi |
 | 2 | Nakama gerçek zamanlı bağlantı, çevrimiçi durum, eşleştirme | Başlanmadı |
 | 3 | İki cihaz arasında Disc Pool (LibGDX, sunucu doğrulamalı) | Başlanmadı |
 | 4 | LiveKit sesli görüşme + oyun içi yazılı sohbet | Sunucu servisi compose'da hazır, istemci yok |
 | 5 | Arkadaşlık, davet, özel mesajlaşma | Başlanmadı |
-| 6 | Diğer 11 oyun | Başlanmadı |
+| 6 | Kalan oyunlar (8 Ball Pool, Ludo, Domino, Basketbol, Bowling) + tüm oyunların online sürümü | Başlanmadı |
 | 7 | Moderasyon, admin altyapısı, performans | Başlanmadı |
 | 8 | Gerçek cihaz testleri, APK teslimi | — |
 
