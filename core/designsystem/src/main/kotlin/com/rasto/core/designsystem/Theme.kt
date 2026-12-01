@@ -1,10 +1,12 @@
 package com.rasto.core.designsystem
 
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -70,5 +72,8 @@ private val shapes = Shapes(
 
 @Composable
 fun RastoTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = scheme, typography = typography, shapes = shapes, content = content)
+    MaterialTheme(colorScheme = scheme, typography = typography, shapes = shapes) {
+        // Renk verilmeyen tüm yazılar koyu zeminde açık renkte görünsün (varsayılan siyahtı).
+        CompositionLocalProvider(LocalContentColor provides RastoColors.TextPrimary, content = content)
+    }
 }
