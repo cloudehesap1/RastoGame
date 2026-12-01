@@ -81,8 +81,12 @@ docker compose logs nakama | grep "Rasto modülü yüklendi"
    - Paket adı: `com.rasto.app`
    - SHA-1 (debug): `18:97:65:C2:AD:C4:6C:27:9F:BF:58:FB:73:31:03:7A:BE:0D:90:A4`
 
-### 3) GitHub Secrets
-Depo → Settings → Secrets and variables → Actions → *New repository secret*:
+### 3) İstemci ayarları
+Gizli olmayan APK ayarları (sunucu adresi, Nakama istemci anahtarı, Google Web Client ID) `config/istemci.properties` dosyasındadır; bunlar zaten APK'nın içine girdiği için gizli değildir. Gerçek gizli anahtarlar yalnızca sunucudaki `backend/.env` dosyasındadır ve `kurulum.sh` tarafından rastgele üretilir.
+
+Telefondan adım adım kurulum: **[docs/TELEFONDAN-KURULUM.md](docs/TELEFONDAN-KURULUM.md)** (Oracle Cloud Always Free + tek satır kurulum).
+
+İsteğe bağlı olarak aynı değerler GitHub Secrets ile ezilebilir (Settings → Secrets and variables → Actions):
 
 | Secret | Örnek | Not |
 |---|---|---|
@@ -94,7 +98,7 @@ Depo → Settings → Secrets and variables → Actions → *New repository secr
 | `RASTO_RELEASE_KEYSTORE_BASE64` + `_STORE_PASSWORD`, `_KEY_ALIAS`, `_KEY_PASSWORD` | | isteğe bağlı, release için |
 
 ### 4) APK
-Actions → **Android Build** → son çalışma → *Artifacts* → `rasto-debug-apk` (zip içinde `app-debug.apk`). Workflow ayrıca birim testlerini, Lua sözdizimini ve docker-compose dosyasını kontrol eder.
+Her başarılı derleme doğrudan indirilebilir APK'yı şuraya koyar: **https://github.com/cloudehesap1/RastoGame/releases/download/son-surum/Rasto.apk** Workflow ayrıca birim testlerini, Lua sözdizimini ve docker-compose dosyasını kontrol eder.
 
 ## Bilinen eksikler (Aşama 1)
 - Kod bu ortamda Android SDK olmadığı için **derlenemedi**; ilk doğrulama GitHub Actions'ta olacak. `core/model` modülü yerelde derlendi ve testleri geçti.

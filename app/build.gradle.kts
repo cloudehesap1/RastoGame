@@ -11,11 +11,18 @@ val localProps = Properties().apply {
     if (f.exists()) f.inputStream().use { load(it) }
 }
 
-/** Ayar sırası: -P gradle property -> ortam değişkeni -> local.properties -> varsayılan. */
+/** Depodaki gizli olmayan istemci ayarları (bkz. config/istemci.properties). */
+val clientProps = Properties().apply {
+    val f = rootProject.file("config/istemci.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+
+/** Ayar sırası: -P gradle property -> ortam değişkeni -> local.properties -> config/istemci.properties -> varsayılan. */
 fun cfg(name: String, default: String = ""): String =
     (project.findProperty(name) as String?)?.takeIf { it.isNotBlank() }
         ?: System.getenv(name)?.takeIf { it.isNotBlank() }
         ?: localProps.getProperty(name)?.takeIf { it.isNotBlank() }
+        ?: clientProps.getProperty(name)?.trim()?.takeIf { it.isNotBlank() }
         ?: default
 
 fun quoted(v: String) = "\"" + v.replace("\\", "\\\\").replace("\"", "\\\"") + "\""

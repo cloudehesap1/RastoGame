@@ -1,0 +1,9 @@
+# Ücretsiz otomatik HTTPS (Let's Encrypt, olmazsa ZeroSSL). Alan adları .env'den gelir.
+{$RASTO_DOMAIN} {
+	encode gzip
+	reverse_proxy nakama:7350
+}
+
+{$RASTO_SES_DOMAIN} {
+	reverse_proxy livekit:7880
+}

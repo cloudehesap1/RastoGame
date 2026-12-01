@@ -1,0 +1,32 @@
+# Üretim / Oracle Cloud eklentisi: HTTPS için Caddy, Nakama dışarıya sadece Caddy üzerinden açılır.
+# Kullanım: docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+services:
+  nakama:
+    ports: !override
+      - "127.0.0.1:7351:7351"   # yönetim konsolu yalnızca sunucunun içinden
+
+  livekit:
+    ports: !override
+      - "7881:7881"
+      - "50000-50100:50000-50100/udp"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - nakama
+      - livekit
+    environment:
+      RASTO_DOMAIN: ${RASTO_DOMAIN:?}
+      RASTO_SES_DOMAIN: ${RASTO_SES_DOMAIN:?}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  caddy_data:
+  caddy_config:
