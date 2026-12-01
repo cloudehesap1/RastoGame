@@ -121,7 +121,7 @@ echo "9) Hesap silme"
 rpc "$A" rasto_delete_account '{}'
 check "hesap silindi" "200" "$CODE"
 rpc "$B" rasto_get_profile "{\"user_id\":\"$A_ID\"}"
-case "$CODE" in 404|400|500) ok "silinen hesap artık bulunamıyor ($CODE)" ;; *) bad "silinen hesap hâlâ görünüyor ($CODE)" ;; esac
+check "silinen hesap artık bulunamıyor" "404" "$CODE"
 
 echo
 echo "Sonuç: $PASS geçti, $FAIL başarısız"

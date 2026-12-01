@@ -163,8 +163,8 @@ local function count_keys(t)
 end
 
 local function build_profile(viewer_id, target_id)
-  local account = nk.account_get_id(target_id)
-  if account == nil or account.user == nil then fail("Oyuncu bulunamadı", 5) end
+  local found, account = pcall(nk.account_get_id, target_id)
+  if not found or account == nil or account.user == nil then fail("Oyuncu bulunamadı", 5) end
   local user = account.user
   local meta = user.metadata or {}
   local is_self = viewer_id == target_id
